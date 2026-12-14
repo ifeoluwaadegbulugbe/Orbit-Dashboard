@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { MapPin, Clock, MessageCircle, AtSign, Navigation, Star } from "lucide-react";
+import { MapPin, Clock, MessageCircle, AtSign, Navigation, Star, ShieldCheck } from "lucide-react";
 import { createServiceClient } from "@/lib/supabase/server";
 import { PublicBookingForm } from "@/components/public/PublicBookingForm";
 import {
-  type BookingConfig, directionsUrl, instagramUrl, whatsappUrl,
+  type BookingConfig, MAX_PHOTOS, directionsUrl, instagramUrl, whatsappUrl,
 } from "@/lib/booking-profile";
 import { dialCodeFor, findCountryByCode, DEFAULT_COUNTRY } from "@/lib/countries";
 import { validHours } from "@/lib/booking-hours";
 import { policyLines, depositForService } from "@/lib/booking-policies";
+import { REWARDS } from "@/lib/progress/config";
 
 import { OrbitMark } from "@/components/brand/OrbitMark";
 interface ProfileRow {
@@ -96,15 +97,22 @@ export default async function PublicBookingPage({
   if (!biz) notFound();
 
   const { profile, config, name, reviews, avg } = biz;
-  const photos = (config.photos ?? []).slice(0, 8);
+  const photos = (config.photos ?? []).slice(0, MAX_PHOTOS);
   const wa = whatsappUrl(config.whatsapp, `Hi ${name}, I found you on your Orbit booking page.`, dialCodeFor(profile.country_code));
   const ig = instagramUrl(config.instagram);
   const maps = directionsUrl(config.location);
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const presetServices = first(sp.services).split("|").filter(Boolean);
+  // A colour the owner unlocked by levelling up (Progress → Rewards).
+  const theme = REWARDS.find((r) => r.id === config.theme)?.theme;
+  const themeVars = theme
+    ? ({ "--color-primary": theme.primary, "--color-primary-dark": theme.dark, "--color-primary-subtle": theme.subtle } as React.CSSProperties)
+    : undefined;
+  // Badges the owner earned (25+ clients, 100 bookings) and chose to show.
+  const badges = REWARDS.filter((r) => r.kind === "badge" && config.badges?.includes(r.id));
 
   return (
-    <div className="min-h-screen bg-[var(--color-canvas)]">
+    <div className="min-h-screen bg-[var(--color-canvas)]" style={themeVars}>
       <header className="border-b border-[var(--color-border)] bg-white">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 py-3.5 flex items-center gap-2">
           <OrbitMark size={28} />
@@ -136,6 +144,15 @@ export default async function PublicBookingPage({
                     {reviews.length} review{reviews.length === 1 ? "" : "s"}
                   </span>
                 </a>
+              )}
+              {badges.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {badges.map((b) => (
+                    <span key={b.id} className="inline-flex items-center gap-1 rounded-full bg-[var(--color-mint)] px-2.5 py-1 text-tiny font-semibold text-[var(--color-mint-ink)]">
+                      <ShieldCheck className="h-3.5 w-3.5" /> {b.name}
+                    </span>
+                  ))}
+                </div>
               )}
               <div className="mt-2 space-y-1 text-small text-[var(--color-ink-light)]">
                 {config.location && (

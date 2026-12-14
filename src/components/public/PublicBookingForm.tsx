@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, Clock, User, Mail, Phone, MessageSquare, Check, Loader2, ShieldCheck } from "lucide-react";
+import { Calendar, Clock, User, Mail, Phone, MessageSquare, Check, Loader2, ShieldCheck, Image as ImageIcon } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +12,9 @@ interface Service {
   name: string;
   duration_minutes: number;
   price: string;
+  /** Display only. Never part of the booking request. */
+  image_url?: string | null;
+  description?: string | null;
 }
 
 interface PublicBookingFormProps {
@@ -188,38 +191,46 @@ export function PublicBookingForm({
                   key={i}
                   type="button"
                   onClick={() => toggleService(i)}
-                  className={`w-full flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 sm:py-4 rounded-[var(--radius-lg)] border-2 transition-all text-left ${
+                  aria-pressed={isSelected}
+                  className={`w-full flex items-start gap-3 sm:gap-4 p-3 sm:p-4 rounded-[var(--radius-lg)] border-2 transition-all text-left ${
                     isSelected
                       ? "border-[var(--color-primary)] bg-[var(--color-primary-subtle)]"
                       : "border-[var(--color-border)] bg-white hover:border-[var(--color-primary)]/30"
                   }`}
                 >
+                  <ServiceThumb key={s.image_url ?? "none"} src={s.image_url} />
+
+                  <div className="min-w-0 flex-1">
+                    <div className="text-body font-semibold text-[var(--color-ink)] break-words leading-snug">
+                      {s.name || "Untitled service"}
+                    </div>
+                    {s.description?.trim() && (
+                      <p className="mt-0.5 text-small text-[var(--color-ink-light)] leading-snug line-clamp-3 break-words">
+                        {s.description.trim()}
+                      </p>
+                    )}
+                    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="text-body font-bold text-[var(--color-ink)] leading-snug">
+                        {displayPrice(s.price, currencySymbol)}
+                      </span>
+                      <span className="text-small text-[var(--color-muted)]">
+                        {s.duration_minutes ? `${s.duration_minutes} min` : "Duration TBC"}
+                      </span>
+                    </div>
+                    {deposits[i] > 0 && (
+                      <div className="text-tiny font-semibold text-[var(--color-primary-dark)] mt-0.5">{money(deposits[i])} deposit</div>
+                    )}
+                  </div>
+
                   {/* Checkbox indicator */}
                   <div
-                    className={`flex-shrink-0 w-5 h-5 rounded-[var(--radius-sm)] border-2 flex items-center justify-center transition-colors ${
+                    className={`flex-shrink-0 mt-0.5 w-5 h-5 rounded-[var(--radius-sm)] border-2 flex items-center justify-center transition-colors ${
                       isSelected
                         ? "border-[var(--color-primary)] bg-[var(--color-primary)]"
                         : "border-[var(--color-border)] bg-white"
                     }`}
                   >
                     {isSelected && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="text-body font-semibold text-[var(--color-ink)] break-words leading-snug">
-                      {s.name || "Untitled service"}
-                    </div>
-                    <div className="text-small text-[var(--color-muted)] mt-0.5">
-                      {s.duration_minutes ? `${s.duration_minutes} min` : "Duration TBC"}
-                    </div>
-                  </div>
-                  <div className="flex-shrink-0 text-right max-w-[45%]">
-                    <div className="text-body font-bold text-[var(--color-ink)] leading-snug">
-                      {displayPrice(s.price, currencySymbol)}
-                    </div>
-                    {deposits[i] > 0 && (
-                      <div className="text-tiny font-semibold text-[var(--color-primary-dark)] mt-0.5">{money(deposits[i])} deposit</div>
-                    )}
                   </div>
                 </button>
               );
@@ -374,5 +385,30 @@ export function PublicBookingForm({
         {businessName} will confirm by WhatsApp or email. This is a request, not a guaranteed slot.
       </p>
     </form>
+  );
+}
+
+/**
+ * Square thumbnail for a service. Without an image (or if it fails to load) a
+ * neutral placeholder is shown, so the row always keeps the same shape.
+ */
+function ServiceThumb({ src }: { src?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="h-[72px] w-[72px] sm:h-24 sm:w-24 flex-shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] flex items-center justify-center">
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <ImageIcon className="h-6 w-6 text-[var(--color-muted)] opacity-60" aria-hidden="true" />
+      )}
+    </div>
   );
 }

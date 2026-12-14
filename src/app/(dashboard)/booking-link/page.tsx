@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Link2, Copy, Check, ExternalLink, Plus, Trash2, Save, Calendar, Scissors, ArrowRight, MapPin, AtSign, MessageCircle } from "lucide-react";
 import { Input } from "@/components/ui/Input";
@@ -9,6 +9,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import { toast } from "@/stores/toastStore";
 import { PhotoGalleryEditor } from "@/components/booking/PhotoGalleryEditor";
+import { ServiceImageUpload, deleteServiceImage } from "@/components/booking/ServiceImageUpload";
 import { QrCodeCard } from "@/components/booking/QrCodeCard";
 import { ReviewsManager } from "@/components/booking/ReviewsManager";
 import {
@@ -43,6 +44,14 @@ function BookingLinkInner() {
   // ever use this - never a draft that would open a "not found" page.
   // undefined = still loading, null = never saved.
   const [savedSlug, setSavedSlug] = useState<string | null | undefined>(undefined);
+  // Client-only key per service row, so a finished image upload always lands on
+  // the right service even if another row was removed meanwhile. Never saved.
+  const keysRef = useRef<string[]>([]);
+  const keyCounter = useRef(0);
+  const [uploadingKeys, setUploadingKeys] = useState<string[]>([]);
+  // Service image files no longer used by any row. Deleted from storage only
+  // after the booking link is saved successfully.
+  const orphans = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     setMounted(true);
@@ -89,6 +98,31 @@ function BookingLinkInner() {
     }));
   }
 
+  function updateServiceByKey(key: string, patch: Partial<Service>) {
+    const idx = keysRef.current.indexOf(key);
+    if (idx < 0) return;
+    setConfig((c) => ({
+      ...c,
+      services: c.services.map((s, j) => (j === idx ? { ...s, ...patch } : s)),
+    }));
+  }
+
+  function setUploading(key: string, busy: boolean) {
+    setUploadingKeys((keys) => {
+      const has = keys.includes(key);
+      if (busy) return has ? keys : [...keys, key];
+      return has ? keys.filter((k) => k !== key) : keys;
+    });
+  }
+
+  async function cleanupOrphans(saved: Service[]) {
+    if (!userId) return;
+    const stillUsed = new Set(saved.map((s) => s.image_url).filter((u): u is string => !!u));
+    const doomed = Array.from(orphans.current).filter((u) => !stillUsed.has(u));
+    orphans.current = new Set();
+    await Promise.all(doomed.map((u) => deleteServiceImage(userId, u)));
+  }
+
   function addService() {
     setConfig((c) => ({
       ...c,
@@ -97,6 +131,10 @@ function BookingLinkInner() {
   }
 
   function removeService(i: number) {
+    const gone = config.services[i];
+    if (gone?.image_url) orphans.current.add(gone.image_url);
+    const [goneKey] = keysRef.current.splice(i, 1);
+    if (goneKey) setUploadingKeys((keys) => keys.filter((k) => k !== goneKey));
     setConfig((c) => ({
       ...c,
       services: c.services.filter((_, idx) => idx !== i),
@@ -115,6 +153,10 @@ function BookingLinkInner() {
   }
 
   async function handleSave() {
+    if (uploadingKeys.length > 0) {
+      toast("Wait for the image to finish uploading, then save.", "danger");
+      return;
+    }
     if (!userId) {
       toast("Sign in to save your booking link", "danger");
       return;
@@ -160,6 +202,7 @@ function BookingLinkInner() {
         else track("booking_link_created", { dedupeKey: `booking_link_created:${userId}` });
         setSavedSlug(toSave.slug);
         toast("Booking link saved", "success");
+        void cleanupOrphans(toSave.services);
       }
     } catch (err) {
       console.warn("[booking-link] could not sync to DB:", err);
@@ -186,6 +229,12 @@ function BookingLinkInner() {
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
+
+  const keys = keysRef.current;
+  while (keys.length < config.services.length) keys.push(`svc-${++keyCounter.current}`);
+  keys.length = config.services.length;
+  // Snapshot for this render: callbacks must keep the key their row had when it was drawn.
+  const rowKeys = [...keys];
 
   return (
     <div className="space-y-8 max-w-3xl">
@@ -344,22 +393,34 @@ function BookingLinkInner() {
           </Link>
           <div className="space-y-3">
             {config.services.map((s, i) => (
-              <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-3 items-end px-4 sm:px-5 py-4 rounded-[var(--radius-lg)] bg-[var(--color-canvas)] border border-[var(--color-border)]">
+              <div key={rowKeys[i]} className="px-4 sm:px-5 py-4 rounded-[var(--radius-lg)] bg-[var(--color-canvas)] border border-[var(--color-border)]">
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto_auto] gap-3 items-end">
                 <Input
-                  label={i === 0 ? "Service name" : undefined}
+                  label="Service name"
                   placeholder="e.g. Full bridal makeup"
                   value={s.name}
                   onChange={(e) => updateService(i, { name: e.target.value })}
                 />
+                {userId && (
+                  <ServiceImageUpload
+                    compact
+                    onError={(m) => toast(m, "danger")}
+                    userId={userId}
+                    imageUrl={s.image_url}
+                    onChange={(url) => updateServiceByKey(rowKeys[i], { image_url: url })}
+                    onOrphan={(url) => orphans.current.add(url)}
+                    onUploadingChange={(busy) => setUploading(rowKeys[i], busy)}
+                  />
+                )}
                 <Input
-                  label={i === 0 ? "Duration (min)" : undefined}
+                  label="Duration (min)"
                   type="number"
                   className="w-24"
                   value={s.duration_minutes}
                   onChange={(e) => updateService(i, { duration_minutes: parseInt(e.target.value, 10) || 0 })}
                 />
                 <Input
-                  label={i === 0 ? "Price" : undefined}
+                  label="Price"
                   className="w-28"
                   placeholder="e.g. $80"
                   value={s.price}
@@ -374,12 +435,13 @@ function BookingLinkInner() {
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
+              </div>
             ))}
           </div>
         </div>
 
         <div className="flex items-center justify-end pt-2 border-t border-[var(--color-border)]">
-          <Button onClick={handleSave} loading={saving} leftIcon={<Save className="h-4 w-4" />}>
+          <Button onClick={handleSave} loading={saving} disabled={uploadingKeys.length > 0} leftIcon={<Save className="h-4 w-4" />}>
             {savedRecently ? "Saved!" : "Save link"}
           </Button>
         </div>

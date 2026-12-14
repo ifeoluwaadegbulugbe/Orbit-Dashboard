@@ -11,6 +11,10 @@ export interface BookingService {
   duration_minutes: number;
   price: string;
   deposit?: ServiceDeposit | null;
+  /** Public URL of this service's image in the business-photos bucket. Optional. */
+  image_url?: string | null;
+  /** Short "what's included" text shown under the service name. Optional. */
+  description?: string | null;
 }
 
 export interface BookingConfig {
@@ -27,13 +31,18 @@ export interface BookingConfig {
   instagram?: string;
   /** WhatsApp number clients can message, any format. */
   whatsapp?: string;
-  /** Public URLs of work photos (max MAX_PHOTOS). */
+  /** Public URLs of general portfolio photos (max MAX_PHOTOS). Separate from service images. */
   photos?: string[];
   /** Cancellation, lateness and refund rules clients agree to before booking. */
   policies?: BookingPolicies;
+  /** Booking page colours unlocked as a reward (REWARDS in lib/progress/config). */
+  theme?: string;
+  /** Earned badges shown on the booking page (REWARDS in lib/progress/config). */
+  badges?: string[];
 }
 
-export const MAX_PHOTOS = 8;
+export const MAX_PHOTOS = 15;
+/** Public bucket for both flows: portfolio photos at `{userId}/`, service images at `{userId}/services/`. */
 export const PHOTO_BUCKET = "business-photos";
 
 export const DEFAULT_BOOKING_CONFIG: BookingConfig = {
