@@ -136,7 +136,12 @@ export type NotificationType =
   | "subscription_failed"   // payment for subscription failed
   | "client_birthday"       // a client's birthday is today
   | "welcome"               // new account
-  | "review_received";      // a client left a review
+  | "review_received"       // a client left a review
+  | "achievement_unlocked"  // progress system (src/lib/progress)
+  | "level_up"
+  | "challenge_completed"
+  | "streak_milestone"
+  | "recap_ready";
 
 export interface NotificationRow {
   id: string;
@@ -228,6 +233,10 @@ export interface Service {
   price: string;
   /** Asked for when the owner confirms a booking (see src/lib/booking-policies.ts). */
   deposit?: ServiceDeposit | null;
+  /** Public URL of this service's image (business-photos bucket). Optional. */
+  image_url?: string | null;
+  /** Short "what's included" text. Optional. */
+  description?: string | null;
 }
 
 /**

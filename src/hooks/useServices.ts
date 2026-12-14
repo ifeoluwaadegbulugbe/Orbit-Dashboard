@@ -11,6 +11,10 @@ import { track } from "@/lib/analytics/browser";
  * public /book/<slug> page reads, so anywhere the owner edits the list, the
  * booking page stays in sync.
  *
+ * Each service can carry an optional image_url and description. Services saved
+ * before those fields existed simply don't have them; they are read back as
+ * null so every consumer can rely on the same shape.
+ *
  * Falls back gracefully if the booking_link column doesn't exist yet -
  * useful while the DB migration is still pending.
  */
@@ -22,6 +26,15 @@ interface BookingLinkConfig {
   intro?: string;
   services?: Service[];
   availability?: string;
+}
+
+/** Fills in the optional fields without dropping anything else on the service. */
+function normalizeService(s: Service): Service {
+  return {
+    ...s,
+    image_url: s.image_url || null,
+    description: s.description?.trim() || null,
+  };
 }
 
 export function useServices() {
@@ -45,14 +58,15 @@ export function useServices() {
         throw new Error(error.message);
       }
       const config = (data?.booking_link as BookingLinkConfig | null) ?? null;
-      return config?.services ?? [];
+      return (config?.services ?? []).map(normalizeService);
     },
   });
 }
 
 /**
  * Replace the whole services array on the profile. We merge into the existing
- * booking_link object so other fields (slug, intro, availability) stay intact.
+ * booking_link object so other fields (slug, intro, hours, availability,
+ * policies, theme, ...) stay intact.
  */
 export function useUpdateServices() {
   const qc = useQueryClient();
@@ -64,23 +78,27 @@ export function useUpdateServices() {
       const supabase = createClient();
 
       // Read the existing config first so we don't wipe slug/intro/etc.
-      const { data: row } = await supabase
+      const { data: row, error: readError } = await supabase
         .from("profiles")
         .select("booking_link")
         .eq("id", userId)
         .maybeSingle();
+      // If we can't read the current config we must not write: merging into an
+      // empty object would erase the rest of the booking link settings.
+      if (readError) throw new Error(readError.message);
       const existing = (row?.booking_link as BookingLinkConfig | null) ?? {};
 
-      const merged: BookingLinkConfig = { ...existing, services };
+      const next = services.map(normalizeService);
+      const merged: BookingLinkConfig = { ...existing, services: next };
       const before = new Set((existing.services ?? []).map((s) => s.name.trim().toLowerCase()));
-      const added = services.filter((s) => s.name.trim() && !before.has(s.name.trim().toLowerCase()));
+      const added = next.filter((s) => s.name.trim() && !before.has(s.name.trim().toLowerCase()));
 
       const { error } = await supabase
         .from("profiles")
         .update({ booking_link: merged })
         .eq("id", userId);
       if (error) throw new Error(error.message);
-      return { services, added: added.length };
+      return { services: next, added: added.length };
     },
     onSuccess: ({ services, added }) => {
       const minute = new Date().toISOString().slice(0, 16);
