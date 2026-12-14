@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   Bell, Calendar, DollarSign, AlertCircle, Sparkles, Cake, Heart,
-  Check, X, Database, Zap, Star, type LucideIcon,
+  Check, X, Database, Zap, Star, Trophy, TrendingUp, Target, Flame, CalendarHeart, type LucideIcon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +38,11 @@ const TYPE_META: Record<NotificationType, TypeMeta> = {
   client_birthday:       { icon: Cake,        bg: "var(--color-primary-subtle)", fg: "var(--color-primary)" },
   welcome:               { icon: Sparkles,    bg: "var(--color-primary-subtle)", fg: "var(--color-primary)" },
   review_received:       { icon: Star,        bg: "var(--color-warning-light)", fg: "var(--color-warning-deep)" },
+  achievement_unlocked:  { icon: Trophy,      bg: "var(--color-peach)",         fg: "var(--color-peach-ink)" },
+  level_up:              { icon: TrendingUp,  bg: "var(--color-lavender)",      fg: "var(--color-lavender-ink)" },
+  challenge_completed:   { icon: Target,      bg: "var(--color-mint)",          fg: "var(--color-mint-ink)" },
+  streak_milestone:      { icon: Flame,       bg: "var(--color-peach)",         fg: "var(--color-peach-ink)" },
+  recap_ready:           { icon: CalendarHeart, bg: "var(--color-primary-subtle)", fg: "var(--color-primary)" },
 };
 
 export function NotificationBell() {
