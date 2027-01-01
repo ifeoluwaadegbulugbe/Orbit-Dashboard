@@ -38,6 +38,11 @@ const TYPE_META: Record<NotificationType, TypeMeta> = {
   client_birthday:       { icon: Cake,        bg: "var(--color-primary-subtle)", fg: "var(--color-primary)" },
   welcome:               { icon: Sparkles,    bg: "var(--color-primary-subtle)", fg: "var(--color-primary)" },
   review_received:       { icon: Star,        bg: "var(--color-warning-light)", fg: "var(--color-warning-deep)" },
+  achievement_unlocked:  { icon: Star,        bg: "var(--color-primary-subtle)", fg: "var(--color-primary)" },
+  level_up:              { icon: Zap,         bg: "var(--color-primary-subtle)", fg: "var(--color-primary)" },
+  challenge_completed:   { icon: Check,       bg: "var(--color-success-light)", fg: "var(--color-success-deep)" },
+  streak_milestone:      { icon: Zap,         bg: "var(--color-warning-light)", fg: "var(--color-warning-deep)" },
+  recap_ready:           { icon: Database,    bg: "var(--color-info-light)",    fg: "var(--color-info)" },
 };
 
 export function NotificationBell() {
