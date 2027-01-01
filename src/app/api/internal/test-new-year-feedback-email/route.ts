@@ -10,7 +10,7 @@ const REPLY_TO = "getorbitcrm@gmail.com";
 const SENDER = "Orbit <hello@app.getorbitcrm.com>";
 const SUBJECT = "Happy New Year from Orbit! 💗";
 const SURVEY_URL = "https://tally.so/r/RWR1b9";
-const SEND_LIMIT_KEY = "internal:test-new-year-feedback-email";
+const SEND_LIMIT_KEY = "internal:test-new-year-feedback-email:corrected-copy-v2";
 
 // Also stops concurrent/repeated calls on the same warm server instance.
 let sendClaimedInProcess = false;
@@ -46,10 +46,11 @@ export async function POST() {
   }
 
   try {
-    const content = newYearFeedbackEmail({ firstName: null, surveyUrl: SURVEY_URL });
+    const content = newYearFeedbackEmail({ firstName: "Ifeoluwa", surveyUrl: SURVEY_URL });
     const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "https://getorbitcrm.com";
     const rendered = renderEmail(content, { appUrl });
-    const result = await sendEmail({ to: TEST_RECIPIENT, subject: SUBJECT, replyTo: REPLY_TO, ...rendered });
+    const text = rendered.text.replace("HAPPY NEW YEAR! 🎉", "Happy New Year! 🎉");
+    const result = await sendEmail({ to: TEST_RECIPIENT, subject: SUBJECT, replyTo: REPLY_TO, html: rendered.html, text });
 
     if (!result.ok) {
       console.error("[new-year-test-email] Resend did not accept the message.", { skipped: !!result.skipped, error: result.error ?? "unknown provider error" });
