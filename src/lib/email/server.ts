@@ -36,6 +36,8 @@ export interface SendEmailParams {
   headers?: Record<string, string>;
   /** Where replies go for this one email (overrides EMAIL_REPLY_TO). */
   replyTo?: string;
+  /** Provider-level idempotency for safe retries (supported by Resend). */
+  idempotencyKey?: string;
 }
 
 export interface SendEmailResult {
@@ -124,6 +126,7 @@ async function sendViaResend(apiKey: string, params: SendEmailParams): Promise<S
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
+        ...(params.idempotencyKey ? { "Idempotency-Key": params.idempotencyKey } : {}),
       },
       body: JSON.stringify({
         from,
